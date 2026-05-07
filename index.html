@@ -67,7 +67,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-const MADAGASCAR = { latMin: -25.7, latMax: -11.9, lngMin: 43.2, lngMax: 50.5 };
+const MADAGASCAR = { latMin: -27, latMax: -11, lngMin: 42.5, lngMax: 52.5 };
 
 const canvas = document.getElementById('canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -253,7 +253,7 @@ function handleClick(e) {
   mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
   mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(mouse, camera);
-  const hits = raycaster.intersectObject(globe);
+  const hits = raycaster.intersectObject(globe, false);
   if (hits.length === 0) return;
 
   const worldPoint = hits[0].point.clone();
