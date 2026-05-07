@@ -3,57 +3,200 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Madagascar Roulette - 回る地球儀でマダガスカルを狙え</title>
-<meta name="description" content="ぐるぐる高速回転する3D地球儀をクリックして、マダガスカルを狙うブラウザゲーム。ハイスコアを目指せ！">
+<title>Madagascar Roulette — まだ助かる☆ルーレット & 一点集中☆マダガスカル</title>
+<meta name="description" content="高速回転する3D地球儀をクリックして遊ぶ地理ゲーム。マダガスカルだけを狙うタイムアタックと、当てた国が増えるほど点数が伸びるスコアアタックの2モード。">
 <meta name="theme-color" content="#000010">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Madagascar Roulette">
-<meta property="og:description" content="高速回転する地球儀でマダガスカルを狙うブラウザゲーム。">
+<meta property="og:description" content="高速回転する地球儀を狙うブラウザ地理ゲーム。一点集中☆マダガスカル / まだ助かる☆ルーレット。">
 <meta name="twitter:card" content="summary">
 <style>
   html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #000; color: #fff; font-family: system-ui, sans-serif; }
   #canvas { display: block; touch-action: none; }
-  #ui {
-    position: absolute; top: 16px; left: 16px;
-    background: rgba(0,0,0,0.55); padding: 14px 18px; border-radius: 10px;
-    backdrop-filter: blur(6px); user-select: none; line-height: 1.6;
-    max-width: calc(100vw - 48px);
+
+  .panel {
+    position: absolute;
+    background: rgba(0, 0, 0, 0.62);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    border-radius: 12px;
+    user-select: none;
   }
-  #ui h1 { margin: 0 0 6px; font-size: 18px; }
-  #ui small { color: #aaa; }
-  #status { font-weight: bold; min-height: 1.4em; }
+  .hidden { display: none !important; }
+
+  /* Lobby */
+  #lobby {
+    inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(10,10,40,0.85) 0%, rgba(0,0,16,0.95) 70%);
+    padding: 24px;
+    z-index: 50;
+  }
+  #lobby h1 { margin: 0 0 8px; font-size: 32px; letter-spacing: 0.02em; text-align: center; }
+  #lobby .tag { color: #9bb; margin-bottom: 28px; font-size: 14px; text-align: center; }
+  .mode-list { display: flex; flex-direction: column; gap: 12px; width: min(420px, 92vw); }
+  .mode-btn {
+    text-align: left; padding: 16px 18px; border-radius: 10px;
+    border: 1px solid #4a6; background: linear-gradient(135deg, #1a2a3e, #20304a);
+    color: #fff; cursor: pointer; line-height: 1.4;
+  }
+  .mode-btn:hover { background: linear-gradient(135deg, #233a5a, #2a4060); border-color: #6c8; }
+  .mode-btn .title { font-size: 17px; font-weight: bold; margin-bottom: 4px; }
+  .mode-btn .desc { font-size: 12px; color: #bcd; }
+  .mode-btn[disabled] { opacity: 0.45; cursor: not-allowed; border-color: #555; background: #1a1a22; }
+  .mode-btn[disabled]:hover { background: #1a1a22; border-color: #555; }
+  .mode-btn .best { font-size: 11px; color: #ffd76a; margin-top: 4px; }
+
+  /* HUD */
+  .hud { top: 12px; left: 12px; padding: 10px 14px; line-height: 1.5; max-width: calc(100vw - 24px); font-size: 14px; }
+  .hud .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .hud .label { color: #9bb; font-size: 11px; }
+  .hud .value { font-weight: bold; }
+  .hud-back {
+    margin-top: 8px; padding: 4px 10px; font-size: 12px;
+    border-radius: 6px; border: 1px solid #888; background: #222; color: #fff; cursor: pointer;
+  }
+  .hud-back:hover { background: #333; }
+
+  #hud-itten .timer { font-size: 22px; font-weight: bold; font-variant-numeric: tabular-nums; color: #6cf; }
+  #hud-mada .score { font-size: 22px; font-weight: bold; color: #ffd76a; font-variant-numeric: tabular-nums; }
+  #hud-mada .mult { color: #6f6; font-size: 12px; }
+
+  /* Result flash (transient) */
   #result {
     position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    font-size: 48px; font-weight: bold; text-shadow: 0 2px 8px #000;
-    opacity: 0; transition: opacity 0.4s; pointer-events: none; text-align: center;
+    font-size: 44px; font-weight: bold; text-shadow: 0 2px 8px #000;
+    opacity: 0; transition: opacity 0.35s; pointer-events: none; text-align: center;
+    z-index: 30;
   }
   #result.show { opacity: 1; }
-  button {
-    margin-top: 8px; padding: 6px 14px; border-radius: 6px;
-    border: 1px solid #888; background: #222; color: #fff; cursor: pointer;
+
+  /* Quiz */
+  #quiz {
+    bottom: 16px; left: 50%; transform: translateX(-50%);
+    width: min(440px, 92vw);
+    padding: 14px 16px;
+    z-index: 40;
   }
-  button:hover { background: #333; }
+  #quiz .q { font-size: 14px; color: #cdf; margin-bottom: 10px; text-align: center; }
+  #quiz .q b { color: #fff; font-size: 16px; }
+  #quiz .choices { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .choice {
+    padding: 12px 14px; border-radius: 8px; border: 1px solid #557;
+    background: #1a2030; color: #fff; cursor: pointer; font-size: 15px; text-align: left;
+    min-height: 44px;
+  }
+  .choice:hover { background: #243047; border-color: #88a; }
+  .choice.correct { background: #1a4a1a; border-color: #6c6; }
+  .choice.wrong { background: #4a1a1a; border-color: #c66; }
+  .choice[disabled] { cursor: default; }
+
+  /* Game over */
+  #gameover {
+    inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px; z-index: 60;
+    background: radial-gradient(ellipse at center, rgba(40,0,10,0.78) 0%, rgba(0,0,16,0.92) 70%);
+  }
+  #gameover h2 { margin: 0 0 6px; font-size: 28px; }
+  #gameover .summary { font-size: 14px; color: #cdf; margin-bottom: 14px; text-align: center; line-height: 1.6; }
+  #gameover .summary .num { font-size: 22px; font-weight: bold; color: #ffd76a; }
+  #gameover .actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  #gameover .actions button {
+    padding: 10px 18px; border-radius: 8px; border: 1px solid #888;
+    background: #222; color: #fff; cursor: pointer; font-size: 14px;
+  }
+  #gameover .actions button.primary { background: #2a5; border-color: #4c7; }
+  #gameover .actions button:hover { filter: brightness(1.15); }
+  #gameover .claimed-list {
+    margin-top: 14px; max-width: min(520px, 92vw); max-height: 30vh; overflow-y: auto;
+    font-size: 12px; color: #aab; line-height: 1.6; text-align: center;
+  }
+
+  /* Zoom-help banner */
+  #help { position: absolute; bottom: 8px; right: 12px; font-size: 11px; color: #889; z-index: 10; }
+
   @media (max-width: 480px) {
-    #ui { font-size: 13px; padding: 10px 12px; }
-    #ui h1 { font-size: 16px; }
-    #result { font-size: 32px; }
+    #lobby h1 { font-size: 26px; }
+    .mode-btn .title { font-size: 15px; }
+    #result { font-size: 30px; }
+    #hud-itten .timer { font-size: 18px; }
+    #hud-mada .score { font-size: 18px; }
   }
 </style>
 </head>
 <body>
-<div id="ui">
-  <h1>🌍 Madagascar Roulette</h1>
-  <div>ぐるぐる回る地球儀をクリックして<br><b>マダガスカル</b>を狙え！</div>
-  <div style="margin-top:8px">スコア: <span id="score">0</span> / 試行: <span id="attempts">0</span></div>
-  <div id="status">クリックでチャレンジ！</div>
-  <button id="reset">リセット</button>
-  <label style="display:block;margin-top:6px;font-size:12px;">
-    <input type="checkbox" id="hint"> マダガスカルをハイライト (練習モード)
-  </label>
-  <small>ホイール / ピンチでズーム</small>
-</div>
-<div id="result"></div>
+
 <canvas id="canvas"></canvas>
+
+<!-- Lobby -->
+<div id="lobby" class="panel">
+  <h1>🌍 Madagascar Roulette</h1>
+  <div class="tag">高速回転する地球儀を狙う2つのゲーム</div>
+  <div class="mode-list">
+    <button class="mode-btn" data-mode="ittenshuchu" disabled>
+      <div class="title">🎯 一点集中☆マダガスカル</div>
+      <div class="desc">マダガスカルだけを狙うタイムアタック。1クリック1チャンス。</div>
+      <div class="best" id="lobby-best-itten"></div>
+    </button>
+    <button class="mode-btn" data-mode="madatasukaru" disabled>
+      <div class="title">🌐 まだ助かる☆ルーレット</div>
+      <div class="desc">どこを当てた？答えられたら点数アップ。10カ国ごとに倍率上昇。</div>
+      <div class="best" id="lobby-best-mada"></div>
+    </button>
+    <button class="mode-btn" disabled>
+      <div class="title">⏳ 準備中…</div>
+      <div class="desc">もうすぐ追加</div>
+    </button>
+    <button class="mode-btn" disabled>
+      <div class="title">⏳ 準備中…</div>
+      <div class="desc">もうすぐ追加</div>
+    </button>
+  </div>
+  <div id="lobby-loading" style="margin-top:16px;color:#9bb;font-size:12px;">国データを読み込み中…</div>
+</div>
+
+<!-- HUD: 一点集中 -->
+<div id="hud-itten" class="panel hud hidden">
+  <div class="row">
+    <div><div class="label">タイム</div><div class="timer" id="itten-timer">0.00</div></div>
+    <div><div class="label">ベスト</div><div class="value" id="itten-best">--</div></div>
+  </div>
+  <button class="hud-back" data-back>モード選択へ</button>
+</div>
+
+<!-- HUD: まだ助かる -->
+<div id="hud-mada" class="panel hud hidden">
+  <div class="row">
+    <div><div class="label">スコア</div><div class="score" id="mada-score">0</div></div>
+    <div><div class="label">倍率</div><div class="value" id="mada-mult">1.0×</div></div>
+    <div><div class="label">正解国</div><div class="value" id="mada-claimed">0</div></div>
+  </div>
+  <div class="mult" id="mada-progress">次の倍率まであと10カ国</div>
+  <div style="font-size:11px;color:#9bb;margin-top:4px">ベスト: <span id="mada-best">0</span></div>
+  <button class="hud-back" data-back>モード選択へ</button>
+</div>
+
+<!-- Result flash -->
+<div id="result"></div>
+
+<!-- Quiz panel -->
+<div id="quiz" class="panel hidden">
+  <div class="q">この国は？ <b id="quiz-hint">？？？</b></div>
+  <div class="choices" id="quiz-choices"></div>
+</div>
+
+<!-- Game over panel -->
+<div id="gameover" class="panel hidden">
+  <h2 id="go-title">GAME OVER</h2>
+  <div class="summary" id="go-summary"></div>
+  <div class="actions">
+    <button class="primary" id="go-retry">もう一度</button>
+    <button id="go-lobby">モード選択へ</button>
+  </div>
+  <div class="claimed-list" id="go-claimed"></div>
+</div>
+
+<div id="help">ホイール / ピンチでズーム</div>
 
 <script type="importmap">
 {
@@ -67,7 +210,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-const MADAGASCAR = { latMin: -27, latMax: -11, lngMin: 42.5, lngMax: 52.5 };
+// ===== Shared: Three.js setup =====
 
 const canvas = document.getElementById('canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -88,14 +231,16 @@ for (let i = 0; i < 2000; i++) {
 starGeom.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
 scene.add(new THREE.Points(starGeom, new THREE.PointsMaterial({ color: 0xffffff, size: 0.08 })));
 
+const CAM_Z_DEFAULT = 3.2;
+const CAM_Z_ZOOM = 1.8;
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
-camera.position.set(0, 0, 3.2);
+camera.position.set(0, 0, CAM_Z_DEFAULT);
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.enableRotate = false;
 controls.enablePan = false;
-controls.minDistance = 1.6;
+controls.minDistance = 1.4;
 controls.maxDistance = 8;
 
 const RADIUS = 1;
@@ -108,6 +253,8 @@ const globe = new THREE.Mesh(
   new THREE.MeshBasicMaterial({ map: earthTex })
 );
 scene.add(globe);
+
+// ===== Shared: Coords / Raycast =====
 
 function latLngToVec3(latDeg, lngDeg, r = RADIUS) {
   const phi = (90 - latDeg) * Math.PI / 180;
@@ -128,29 +275,85 @@ function vec3ToLatLng(v) {
   return { lat, lng };
 }
 
-{
-  const corners = [
-    [MADAGASCAR.latMin, MADAGASCAR.lngMin],
-    [MADAGASCAR.latMin, MADAGASCAR.lngMax],
-    [MADAGASCAR.latMax, MADAGASCAR.lngMax],
-    [MADAGASCAR.latMax, MADAGASCAR.lngMin],
-    [MADAGASCAR.latMin, MADAGASCAR.lngMin],
-  ];
-  const pts = corners.map(([lat, lng]) => latLngToVec3(lat, lng, RADIUS * 1.005));
-  const geom = new THREE.BufferGeometry().setFromPoints(pts);
-  const line = new THREE.Line(geom, new THREE.LineBasicMaterial({ color: 0xff3355 }));
-  line.visible = false;
-  line.userData.isHint = true;
-  globe.add(line);
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+
+function pickGlobePoint(clientX, clientY) {
+  mouse.x = (clientX / window.innerWidth) * 2 - 1;
+  mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObject(globe, false);
+  if (hits.length === 0) return null;
+  const worldPoint = hits[0].point.clone();
+  const localPoint = globe.worldToLocal(worldPoint.clone());
+  const { lat, lng } = vec3ToLatLng(localPoint);
+  return { localPoint, lat, lng };
 }
 
-async function loadCountryBorders() {
+// ===== Madagascar special hitbox (fallback for coastal hits) =====
+const MADAGASCAR_BBOX = { latMin: -27, latMax: -11, lngMin: 42.5, lngMax: 52.5 };
+const MADAGASCAR_ID = '450';
+
+// ===== Shared: Country data =====
+// 日本語国名 (ISO 3166-1 numeric → JA). 110m データに含まれる主要国を網羅。
+const COUNTRY_NAMES_JA = {
+  '004':'アフガニスタン','008':'アルバニア','010':'南極','012':'アルジェリア','024':'アンゴラ',
+  '031':'アゼルバイジャン','032':'アルゼンチン','036':'オーストラリア','040':'オーストリア',
+  '044':'バハマ','050':'バングラデシュ','051':'アルメニア','056':'ベルギー','064':'ブータン',
+  '068':'ボリビア','070':'ボスニア・ヘルツェゴビナ','072':'ボツワナ','076':'ブラジル','084':'ベリーズ',
+  '090':'ソロモン諸島','096':'ブルネイ','100':'ブルガリア','104':'ミャンマー','108':'ブルンジ',
+  '112':'ベラルーシ','116':'カンボジア','120':'カメルーン','124':'カナダ','140':'中央アフリカ共和国',
+  '144':'スリランカ','148':'チャド','152':'チリ','156':'中国','158':'台湾','170':'コロンビア',
+  '178':'コンゴ共和国','180':'コンゴ民主共和国','188':'コスタリカ','191':'クロアチア','192':'キューバ',
+  '196':'キプロス','203':'チェコ','204':'ベナン','208':'デンマーク','214':'ドミニカ共和国',
+  '218':'エクアドル','222':'エルサルバドル','226':'赤道ギニア','231':'エチオピア','232':'エリトリア',
+  '233':'エストニア','242':'フィジー','246':'フィンランド','250':'フランス','260':'仏領南方・南極地域',
+  '262':'ジブチ','266':'ガボン','268':'ジョージア','270':'ガンビア','275':'パレスチナ','276':'ドイツ',
+  '288':'ガーナ','296':'キリバス','300':'ギリシャ','304':'グリーンランド','320':'グアテマラ',
+  '324':'ギニア','328':'ガイアナ','332':'ハイチ','340':'ホンジュラス','348':'ハンガリー',
+  '352':'アイスランド','356':'インド','360':'インドネシア','364':'イラン','368':'イラク',
+  '372':'アイルランド','376':'イスラエル','380':'イタリア','384':'コートジボワール','388':'ジャマイカ',
+  '392':'日本','398':'カザフスタン','400':'ヨルダン','404':'ケニア','408':'北朝鮮','410':'韓国',
+  '414':'クウェート','417':'キルギス','418':'ラオス','422':'レバノン','426':'レソト','428':'ラトビア',
+  '430':'リベリア','434':'リビア','440':'リトアニア','442':'ルクセンブルク','450':'マダガスカル',
+  '454':'マラウイ','458':'マレーシア','466':'マリ','478':'モーリタニア','484':'メキシコ',
+  '496':'モンゴル','498':'モルドバ','499':'モンテネグロ','504':'モロッコ','508':'モザンビーク',
+  '512':'オマーン','516':'ナミビア','524':'ネパール','528':'オランダ','533':'アルバ',
+  '540':'ニューカレドニア','548':'バヌアツ','554':'ニュージーランド','558':'ニカラグア','562':'ニジェール',
+  '566':'ナイジェリア','578':'ノルウェー','586':'パキスタン','591':'パナマ','598':'パプアニューギニア',
+  '600':'パラグアイ','604':'ペルー','608':'フィリピン','616':'ポーランド','620':'ポルトガル',
+  '624':'ギニアビサウ','626':'東ティモール','630':'プエルトリコ','634':'カタール','642':'ルーマニア',
+  '643':'ロシア','646':'ルワンダ','662':'セントルシア','682':'サウジアラビア','686':'セネガル',
+  '688':'セルビア','694':'シエラレオネ','702':'シンガポール','703':'スロバキア','705':'スロベニア',
+  '706':'ソマリア','710':'南アフリカ','716':'ジンバブエ','724':'スペイン','728':'南スーダン',
+  '729':'スーダン','740':'スリナム','748':'エスワティニ','752':'スウェーデン','756':'スイス',
+  '760':'シリア','762':'タジキスタン','764':'タイ','768':'トーゴ','780':'トリニダード・トバゴ',
+  '784':'アラブ首長国連邦','788':'チュニジア','792':'トルコ','795':'トルクメニスタン','796':'タークス・カイコス諸島',
+  '798':'ツバル','800':'ウガンダ','804':'ウクライナ','807':'北マケドニア','818':'エジプト',
+  '826':'イギリス','834':'タンザニア','840':'アメリカ合衆国','854':'ブルキナファソ','858':'ウルグアイ',
+  '860':'ウズベキスタン','862':'ベネズエラ','882':'サモア','887':'イエメン','894':'ザンビア',
+  '-99':'未認定地域',
+};
+
+// COUNTRIES Map<idStr, {id, name, centroid: Vec3 (unit), rings: Array<Array<[lng,lat]>>, bbox}>
+const COUNTRIES = new Map();
+let countriesReady = false;
+const countriesReadyCallbacks = [];
+
+function onCountriesReady(cb) {
+  if (countriesReady) cb();
+  else countriesReadyCallbacks.push(cb);
+}
+
+async function loadCountries() {
   try {
-    const [topojson, topo] = await Promise.all([
+    const [topojsonMod, topo] = await Promise.all([
       import('https://esm.sh/topojson-client@3'),
       fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json').then(r => r.json()),
     ]);
-    const m = topojson.mesh(topo, topo.objects.countries);
+
+    // Border lines for visual rendering
+    const m = topojsonMod.mesh(topo, topo.objects.countries);
     const positions = [];
     for (const line of m.coordinates) {
       for (let i = 0; i < line.length - 1; i++) {
@@ -166,12 +369,149 @@ async function loadCountryBorders() {
       new THREE.LineBasicMaterial({ color: 0x000000 })
     );
     globe.add(lines);
+
+    // Per-country data for hit detection / quiz / overlays
+    const fc = topojsonMod.feature(topo, topo.objects.countries);
+    const features = fc.features || [];
+    for (const feat of features) {
+      const id = String(feat.id);
+      const name = COUNTRY_NAMES_JA[id] || feat.properties?.name || `国 (${id})`;
+      const rings = extractRings(feat.geometry);
+      if (rings.length === 0) continue;
+      const centroid = computeCentroidUnit(rings);
+      const bbox = computeBBox(rings);
+      COUNTRIES.set(id, { id, name, rings, centroid, bbox });
+    }
+    countriesReady = true;
+    for (const cb of countriesReadyCallbacks) cb();
+    countriesReadyCallbacks.length = 0;
+    setLobbyEnabled(true);
   } catch (err) {
-    console.warn('Country borders failed to load:', err);
+    console.warn('Country data failed to load:', err);
+    // Keep buttons disabled; game requires country data.
+    const note = document.getElementById('lobby-loading');
+    if (note) note.textContent = '⚠ 国データの読み込みに失敗しました。再読み込みしてください。';
   }
 }
-loadCountryBorders();
 
+function extractRings(geom) {
+  // Returns flat array of rings; each ring is array of [lng, lat] (closed).
+  // Splits any segment crossing the antimeridian into separate rings to keep ray-cast safe.
+  const out = [];
+  if (!geom) return out;
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] :
+                geom.type === 'MultiPolygon' ? geom.coordinates : [];
+  for (const poly of polys) {
+    for (const ring of poly) {
+      const split = splitAntimeridianRing(ring);
+      for (const r of split) {
+        if (r.length >= 4) out.push(r);
+      }
+    }
+  }
+  return out;
+}
+
+function splitAntimeridianRing(ring) {
+  // If consecutive points jump >180° in longitude, break the ring at that segment.
+  // Resulting pieces are open polylines; we close them by connecting back along the
+  // edge poleward of the segment, which is approximate but sufficient for a 110m
+  // PIP test that we OR with bounding-box checks.
+  const segments = [];
+  let cur = [];
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i];
+    if (cur.length === 0) {
+      cur.push(p);
+      continue;
+    }
+    const prev = cur[cur.length - 1];
+    if (Math.abs(p[0] - prev[0]) > 180) {
+      segments.push(cur);
+      cur = [p];
+    } else {
+      cur.push(p);
+    }
+  }
+  if (cur.length) segments.push(cur);
+  // close each segment
+  const out = [];
+  for (const seg of segments) {
+    if (seg.length < 3) continue;
+    const closed = seg.slice();
+    if (closed[0][0] !== closed[closed.length - 1][0] || closed[0][1] !== closed[closed.length - 1][1]) {
+      closed.push([closed[0][0], closed[0][1]]);
+    }
+    out.push(closed);
+  }
+  return out;
+}
+
+function computeBBox(rings) {
+  let latMin = 90, latMax = -90, lngMin = 180, lngMax = -180;
+  for (const ring of rings) {
+    for (const [lng, lat] of ring) {
+      if (lat < latMin) latMin = lat;
+      if (lat > latMax) latMax = lat;
+      if (lng < lngMin) lngMin = lng;
+      if (lng > lngMax) lngMax = lng;
+    }
+  }
+  return { latMin, latMax, lngMin, lngMax };
+}
+
+function computeCentroidUnit(rings) {
+  // Average vertex direction in 3D, normalized. Robust enough for "near"-country queries.
+  let x = 0, y = 0, z = 0, n = 0;
+  for (const ring of rings) {
+    for (const [lng, lat] of ring) {
+      const v = latLngToVec3(lat, lng, 1);
+      x += v.x; y += v.y; z += v.z; n++;
+    }
+  }
+  if (n === 0) return new THREE.Vector3(1, 0, 0);
+  return new THREE.Vector3(x / n, y / n, z / n).normalize();
+}
+
+function pointInRing(lng, lat, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    const intersect = ((yi > lat) !== (yj > lat)) &&
+      (lng < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function pointInCountry(country, lng, lat) {
+  const b = country.bbox;
+  if (lat < b.latMin - 0.5 || lat > b.latMax + 0.5) return false;
+  if (lng < b.lngMin - 0.5 || lng > b.lngMax + 0.5) return false;
+  for (const ring of country.rings) {
+    if (pointInRing(lng, lat, ring)) return true;
+  }
+  return false;
+}
+
+function findCountryAt(lat, lng) {
+  if (!countriesReady) return null;
+  // Madagascar fallback: bbox OR polygon
+  const inMadaBbox = (lat >= MADAGASCAR_BBOX.latMin && lat <= MADAGASCAR_BBOX.latMax &&
+                     lng >= MADAGASCAR_BBOX.lngMin && lng <= MADAGASCAR_BBOX.lngMax);
+  if (inMadaBbox) {
+    return COUNTRIES.get(MADAGASCAR_ID) || null;
+  }
+  for (const c of COUNTRIES.values()) {
+    if (pointInCountry(c, lng, lat)) return c;
+  }
+  return null;
+}
+
+loadCountries();
+
+// ===== Marker (used by both modes for showing click point) =====
 const marker = new THREE.Mesh(
   new THREE.SphereGeometry(0.02, 16, 16),
   new THREE.MeshBasicMaterial({ color: 0xffff00 })
@@ -179,56 +519,136 @@ const marker = new THREE.Mesh(
 marker.visible = false;
 globe.add(marker);
 
-const STATE_SPIN = 'spin';
-const STATE_PAUSED = 'paused';
-const PAUSE_MS = 1200;
-const SPIN_RAD_PER_SEC = 3.5;
+// ===== Constants =====
+const SPIN_RAD_PER_SEC_NORMAL = 3.5;
+const SPIN_RAD_PER_SEC_FAST = 7.0;
 const AXIS_LERP_RATE = 0.4;
 const TARGET_CHANGE_MIN_MS = 3000;
 const TARGET_CHANGE_MAX_MS = 6000;
+const ZOOM_IN_MS = 600;
+const ZOOM_OUT_MS = 500;
+const FEEDBACK_MS = 900;
 
-const game = {
-  state: STATE_SPIN,
-  pauseEnd: 0,
+// ===== Session (active mode) =====
+const session = {
+  mode: null,                 // 'ittenshuchu' | 'madatasukaru' | null
+  state: null,                // mode-specific state string
   axis: new THREE.Vector3(0, 1, 0),
   targetAxis: new THREE.Vector3(0, 1, 0),
   nextTargetChange: 0,
+  spinSpeed: SPIN_RAD_PER_SEC_NORMAL,
+  // ittenshuchu
+  startTimeMs: 0,
+  // madatasukaru
   score: 0,
-  attempts: 0,
+  claimed: new Set(),         // country ids
+  multiplierBase: 1.0,
+  // zoom anim
+  zoom: null,                 // { phase:'in'|'out', t0, dur, fromQuat, toQuat, fromCamZ, toCamZ, onDone }
+  pendingCountry: null,
+  // overlays we add for game-over
+  overlayMeshes: [],
+  // last click visualization
+  lastClickColor: null,
 };
 
 function pickNewTargetAxis() {
-  game.targetAxis.set(
+  session.targetAxis.set(
     (Math.random() - 0.5) * 2,
     (Math.random() - 0.5) * 2 + 0.4,
     (Math.random() - 0.5) * 2
   ).normalize();
-  game.nextTargetChange = performance.now() + TARGET_CHANGE_MIN_MS + Math.random() * (TARGET_CHANGE_MAX_MS - TARGET_CHANGE_MIN_MS);
+  session.nextTargetChange = performance.now() + TARGET_CHANGE_MIN_MS + Math.random() * (TARGET_CHANGE_MAX_MS - TARGET_CHANGE_MIN_MS);
 }
-pickNewTargetAxis();
 
-const scoreEl = document.getElementById('score');
-const attemptsEl = document.getElementById('attempts');
-const statusEl = document.getElementById('status');
-const resultEl = document.getElementById('result');
+// ===== Local storage =====
+const LS_KEY = 'madagascar-roulette:scores';
 
-document.getElementById('reset').onclick = () => {
-  game.score = 0;
-  game.attempts = 0;
-  scoreEl.textContent = 0;
-  attemptsEl.textContent = 0;
-  statusEl.textContent = 'リセット完了！';
-  marker.visible = false;
-  resultEl.classList.remove('show');
-  game.state = STATE_SPIN;
+function loadScores() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.version === 1) return parsed;
+  } catch {}
+  return null;
+}
+
+function saveScores(s) {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch {}
+}
+
+function ensureScores() {
+  let s = loadScores();
+  if (!s) {
+    s = {
+      version: 1,
+      clientId: (crypto.randomUUID && crypto.randomUUID()) || (Date.now() + '-' + Math.random()),
+      ittenshuchu: { bestMs: null, submitted: false },
+      madatasukaru: { bestScore: 0, claimed: 0, submitted: false },
+    };
+    saveScores(s);
+  }
+  return s;
+}
+
+// ===== UI elements =====
+const els = {
+  lobby: document.getElementById('lobby'),
+  hudItten: document.getElementById('hud-itten'),
+  hudMada: document.getElementById('hud-mada'),
+  result: document.getElementById('result'),
+  quiz: document.getElementById('quiz'),
+  quizHint: document.getElementById('quiz-hint'),
+  quizChoices: document.getElementById('quiz-choices'),
+  gameover: document.getElementById('gameover'),
+  goTitle: document.getElementById('go-title'),
+  goSummary: document.getElementById('go-summary'),
+  goRetry: document.getElementById('go-retry'),
+  goLobby: document.getElementById('go-lobby'),
+  goClaimed: document.getElementById('go-claimed'),
+  ittenTimer: document.getElementById('itten-timer'),
+  ittenBest: document.getElementById('itten-best'),
+  madaScore: document.getElementById('mada-score'),
+  madaMult: document.getElementById('mada-mult'),
+  madaClaimed: document.getElementById('mada-claimed'),
+  madaProgress: document.getElementById('mada-progress'),
+  madaBest: document.getElementById('mada-best'),
+  lobbyBestItten: document.getElementById('lobby-best-itten'),
+  lobbyBestMada: document.getElementById('lobby-best-mada'),
 };
 
-document.getElementById('hint').onchange = (e) => {
-  globe.children.forEach(c => { if (c.userData.isHint) c.visible = e.target.checked; });
-};
+function show(el) { el.classList.remove('hidden'); }
+function hide(el) { el.classList.add('hidden'); }
 
-const raycaster = new THREE.Raycaster();
-const mouse = new THREE.Vector2();
+function showResult(text, color, ms = FEEDBACK_MS) {
+  els.result.textContent = text;
+  els.result.style.color = color;
+  els.result.classList.add('show');
+  clearTimeout(showResult._t);
+  showResult._t = setTimeout(() => els.result.classList.remove('show'), ms);
+}
+
+function fmtTime(ms) {
+  if (ms == null) return '--';
+  return (ms / 1000).toFixed(2) + ' 秒';
+}
+
+function updateLobbyBests() {
+  const s = ensureScores();
+  els.lobbyBestItten.textContent = s.ittenshuchu.bestMs ? `ベスト: ${fmtTime(s.ittenshuchu.bestMs)}` : '';
+  els.lobbyBestMada.textContent = s.madatasukaru.bestScore ? `ベスト: ${s.madatasukaru.bestScore} 点` : '';
+}
+
+function setLobbyEnabled(enabled) {
+  for (const btn of document.querySelectorAll('#lobby .mode-btn[data-mode]')) {
+    btn.disabled = !enabled;
+  }
+  const note = document.getElementById('lobby-loading');
+  if (note) note.style.display = enabled ? 'none' : 'block';
+}
+
+// ===== Click router =====
 let dragMoved = false;
 let downPos = null;
 
@@ -244,56 +664,494 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerup', (e) => {
   if (dragMoved) { downPos = null; return; }
   downPos = null;
-  handleClick(e);
+  routeClick(e);
 });
 
-function handleClick(e) {
-  if (game.state !== STATE_SPIN) return;
+function routeClick(e) {
+  if (!session.mode) return;
+  if (session.mode === 'ittenshuchu') ittenClick(e);
+  else if (session.mode === 'madatasukaru') madaClick(e);
+}
 
-  mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
-  raycaster.setFromCamera(mouse, camera);
-  const hits = raycaster.intersectObject(globe, false);
-  if (hits.length === 0) return;
+// ===== Mode: ittenshuchu =====
+const ITTEN_INIT = 'init', ITTEN_SPIN = 'spin', ITTEN_DONE = 'done';
 
-  const worldPoint = hits[0].point.clone();
-  const localPoint = globe.worldToLocal(worldPoint.clone());
-  const { lat, lng } = vec3ToLatLng(localPoint);
+function startIttenshuchu() {
+  exitGameSession();
+  session.mode = 'ittenshuchu';
+  session.spinSpeed = SPIN_RAD_PER_SEC_FAST;
 
-  game.attempts++;
-  attemptsEl.textContent = game.attempts;
+  // Orient globe so Madagascar is on the FAR side (i.e., a far-away point faces +Z).
+  // Far point ≈ antipode of Madagascar centroid (lat -19, lng 47) → (+19, -133).
+  const anti = latLngToVec3(19, -133, 1).normalize();
+  // We want anti aligned with camera-facing +Z (since camera is at +Z, camera looks toward -Z).
+  // The visible side of the globe is +Z (in globe's local frame after world rotation).
+  globe.quaternion.copy(quaternionFromTo(anti, new THREE.Vector3(0, 0, 1)));
 
-  marker.position.copy(localPoint).multiplyScalar(1.01);
+  session.startTimeMs = performance.now();
+  pickNewTargetAxis();
+  session.state = ITTEN_SPIN;
+
+  marker.visible = false;
+  hide(els.lobby);
+  hide(els.gameover);
+  hide(els.hudMada);
+  hide(els.quiz);
+  show(els.hudItten);
+
+  const s = ensureScores();
+  els.ittenBest.textContent = s.ittenshuchu.bestMs ? fmtTime(s.ittenshuchu.bestMs) : '--';
+  els.ittenTimer.textContent = '0.00';
+
+  camera.position.set(0, 0, CAM_Z_DEFAULT);
+}
+
+function ittenClick(e) {
+  if (session.state !== ITTEN_SPIN) return;
+  const pick = pickGlobePoint(e.clientX, e.clientY);
+  if (!pick) return;
+  marker.position.copy(pick.localPoint).multiplyScalar(1.01);
   marker.visible = true;
+  marker.material.color.setHex(0xffff00);
 
-  const hit = (lat >= MADAGASCAR.latMin && lat <= MADAGASCAR.latMax &&
-               lng >= MADAGASCAR.lngMin && lng <= MADAGASCAR.lngMax);
+  const elapsed = performance.now() - session.startTimeMs;
 
-  const coordStr = `lat ${lat.toFixed(1)}°, lng ${lng.toFixed(1)}°`;
-  if (hit) {
-    game.score++;
-    scoreEl.textContent = game.score;
-    statusEl.textContent = `🎉 命中！ (${coordStr})`;
-    showResult('🎉 MADAGASCAR! 🎉', '#ffdd33');
+  const country = findCountryAt(pick.lat, pick.lng);
+  const isMada = country && country.id === MADAGASCAR_ID;
+  // bbox-only fallback already wired through findCountryAt
+  if (isMada) {
+    session.state = ITTEN_DONE;
+    const s = ensureScores();
+    const isBest = s.ittenshuchu.bestMs == null || elapsed < s.ittenshuchu.bestMs;
+    if (isBest) {
+      s.ittenshuchu.bestMs = Math.round(elapsed);
+      s.ittenshuchu.submitted = false;
+      saveScores(s);
+    }
+    showResult('🎉 命中！', '#ffdd33', 1200);
+    setTimeout(() => showIttenResult(elapsed, isBest), 700);
   } else {
-    const cLat = (MADAGASCAR.latMin + MADAGASCAR.latMax) / 2;
-    const cLng = (MADAGASCAR.lngMin + MADAGASCAR.lngMax) / 2;
-    const dist = Math.round(Math.hypot(lat - cLat, lng - cLng));
-    statusEl.textContent = `はずれ (${coordStr}) — マダガスカルまで約 ${dist}°`;
-    showResult('MISS', '#ff5577');
+    marker.material.color.setHex(0xff4466);
+    session.state = ITTEN_DONE;
+    showResult('MISS', '#ff5577', 1000);
+    setTimeout(() => showIttenResult(null, false), 700);
+  }
+}
+
+function showIttenResult(timeMs, isBest) {
+  els.goTitle.textContent = timeMs != null ? '🎯 CLEAR!' : 'GAME OVER';
+  els.goTitle.style.color = timeMs != null ? '#6c6' : '#f66';
+  if (timeMs != null) {
+    els.goSummary.innerHTML = `<div>クリアタイム</div><div class="num">${fmtTime(timeMs)}</div>` +
+      (isBest ? `<div style="color:#ffd76a;margin-top:6px">🏆 NEW BEST!</div>` : '');
+  } else {
+    els.goSummary.innerHTML = `<div>マダガスカルではありませんでした</div>`;
+  }
+  els.goClaimed.textContent = '';
+  show(els.gameover);
+}
+
+// ===== Mode: madatasukaru =====
+const MADA_SPIN = 'spin', MADA_ZOOM_IN = 'zoom_in', MADA_QUIZ = 'quiz',
+      MADA_FEEDBACK = 'feedback', MADA_ZOOM_OUT = 'zoom_out', MADA_DONE = 'done';
+
+function startMadatasukaru() {
+  exitGameSession();
+  session.mode = 'madatasukaru';
+  session.spinSpeed = SPIN_RAD_PER_SEC_NORMAL;
+  session.score = 0;
+  session.claimed = new Set();
+  session.multiplierBase = 1.0;
+  pickNewTargetAxis();
+  session.state = MADA_SPIN;
+
+  globe.quaternion.identity();
+  marker.visible = false;
+  hide(els.lobby);
+  hide(els.gameover);
+  hide(els.hudItten);
+  hide(els.quiz);
+  show(els.hudMada);
+  updateMadaHud();
+  camera.position.set(0, 0, CAM_Z_DEFAULT);
+}
+
+function currentMultiplier() {
+  return 1 + Math.floor(session.claimed.size / 10) * 0.5;
+}
+
+function nextMultMessage() {
+  const cur = session.claimed.size;
+  const nextStep = (Math.floor(cur / 10) + 1) * 10;
+  return `次の倍率まであと${nextStep - cur}カ国`;
+}
+
+function updateMadaHud() {
+  els.madaScore.textContent = session.score;
+  els.madaMult.textContent = currentMultiplier().toFixed(1) + '×';
+  els.madaClaimed.textContent = session.claimed.size;
+  els.madaProgress.textContent = nextMultMessage();
+  const s = ensureScores();
+  els.madaBest.textContent = s.madatasukaru.bestScore || 0;
+}
+
+function madaClick(e) {
+  if (session.state !== MADA_SPIN) return;
+  const pick = pickGlobePoint(e.clientX, e.clientY);
+  if (!pick) return;
+
+  marker.position.copy(pick.localPoint).multiplyScalar(1.01);
+  marker.visible = true;
+  marker.material.color.setHex(0xffff00);
+
+  const country = findCountryAt(pick.lat, pick.lng);
+  if (!country) {
+    // Ocean
+    marker.material.color.setHex(0xff4466);
+    showResult('海！', '#ff5577', 800);
+    setTimeout(() => endMada({ reasonText: '海をクリックしました', missCountry: null }), 600);
+    session.state = MADA_DONE;
+    return;
   }
 
-  game.state = STATE_PAUSED;
-  game.pauseEnd = performance.now() + PAUSE_MS;
+  if (country.id === MADAGASCAR_ID) {
+    // Always-+500, repeatable, no quiz
+    const gain = Math.round(500 * currentMultiplier());
+    session.score += gain;
+    showResult(`🏝 マダガスカル! +${gain}`, '#ffdd33', 1100);
+    updateMadaHud();
+    // Quick zoom-in/out for flavor
+    session.state = MADA_ZOOM_IN;
+    startZoomIn(pick.localPoint, () => {
+      session.state = MADA_FEEDBACK;
+      setTimeout(() => {
+        session.state = MADA_ZOOM_OUT;
+        startZoomOut(() => {
+          marker.visible = false;
+          session.state = MADA_SPIN;
+          pickNewTargetAxis();
+        });
+      }, 250);
+    });
+    return;
+  }
+
+  if (session.claimed.has(country.id)) {
+    // Already claimed → game over
+    marker.material.color.setHex(0xff4466);
+    showResult(`${country.name}（取得済）`, '#ff5577', 1100);
+    session.state = MADA_DONE;
+    setTimeout(() => endMada({ reasonText: `${country.name}は既に答えた国です`, missCountry: country }), 700);
+    return;
+  }
+
+  // New country → zoom in & quiz
+  session.pendingCountry = country;
+  session.state = MADA_ZOOM_IN;
+  startZoomIn(pick.localPoint, () => {
+    session.state = MADA_QUIZ;
+    showQuiz(country);
+  });
 }
 
-function showResult(text, color) {
-  resultEl.textContent = text;
-  resultEl.style.color = color;
-  resultEl.classList.add('show');
-  clearTimeout(showResult._t);
-  showResult._t = setTimeout(() => resultEl.classList.remove('show'), PAUSE_MS);
+function endMada({ reasonText, missCountry }) {
+  session.state = MADA_DONE;
+  hide(els.quiz);
+  // Save best
+  const s = ensureScores();
+  const isBest = session.score > (s.madatasukaru.bestScore || 0);
+  if (isBest) {
+    s.madatasukaru.bestScore = session.score;
+    s.madatasukaru.claimed = session.claimed.size;
+    s.madatasukaru.submitted = false;
+    saveScores(s);
+  }
+
+  // Overlay claimed countries (green) and miss (red)
+  drawClaimedOverlays();
+  if (missCountry) drawMissOverlay(missCountry);
+
+  els.goTitle.textContent = 'GAME OVER';
+  els.goTitle.style.color = '#f66';
+  els.goSummary.innerHTML =
+    `<div>${reasonText}</div>` +
+    `<div style="margin-top:8px">最終スコア</div>` +
+    `<div class="num">${session.score}</div>` +
+    (isBest ? `<div style="color:#ffd76a;margin-top:6px">🏆 NEW BEST!</div>` : '') +
+    `<div style="margin-top:8px;font-size:12px">倍率 ${currentMultiplier().toFixed(1)}× / 正解 ${session.claimed.size} カ国</div>`;
+  if (session.claimed.size > 0) {
+    const names = Array.from(session.claimed).map(id => COUNTRIES.get(id)?.name).filter(Boolean);
+    els.goClaimed.textContent = '答えた国: ' + names.join('、');
+  } else {
+    els.goClaimed.textContent = '';
+  }
+  show(els.gameover);
 }
+
+// ===== Quiz =====
+function pickQuizChoices(answer) {
+  const all = Array.from(COUNTRIES.values()).filter(c =>
+    c.id !== answer.id && c.id !== MADAGASCAR_ID && !session.claimed.has(c.id)
+  );
+  // Sort by spherical distance (smaller dot product = farther)
+  all.sort((a, b) => b.centroid.dot(answer.centroid) - a.centroid.dot(answer.centroid));
+  // Take nearest ~12, then pick 3 random. Filter by minimum span to avoid microstates.
+  const pool = all.slice(0, 12).filter(c => spanDeg(c.bbox) > 1.5);
+  const picks = [];
+  while (picks.length < 3 && pool.length > 0) {
+    const idx = Math.floor(Math.random() * pool.length);
+    picks.push(pool.splice(idx, 1)[0]);
+  }
+  // If pool was too small, top off from all remaining
+  if (picks.length < 3) {
+    const remaining = all.filter(c => !picks.includes(c));
+    while (picks.length < 3 && remaining.length > 0) {
+      const idx = Math.floor(Math.random() * remaining.length);
+      picks.push(remaining.splice(idx, 1)[0]);
+    }
+  }
+  const choices = [...picks, answer];
+  // shuffle
+  for (let i = choices.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [choices[i], choices[j]] = [choices[j], choices[i]];
+  }
+  return choices;
+}
+
+function spanDeg(b) {
+  return Math.max(b.latMax - b.latMin, b.lngMax - b.lngMin);
+}
+
+function showQuiz(answer) {
+  const choices = pickQuizChoices(answer);
+  els.quizHint.textContent = 'この国は？';
+  els.quizChoices.innerHTML = '';
+  for (const c of choices) {
+    const btn = document.createElement('button');
+    btn.className = 'choice';
+    btn.textContent = c.name;
+    btn.onclick = () => answerQuiz(c, answer, btn);
+    els.quizChoices.appendChild(btn);
+  }
+  show(els.quiz);
+}
+
+function answerQuiz(picked, answer, btn) {
+  if (session.state !== MADA_QUIZ) return;
+  const correct = picked.id === answer.id;
+  // Lock all buttons
+  for (const b of els.quizChoices.querySelectorAll('button')) {
+    b.disabled = true;
+    if (b === btn) b.classList.add(correct ? 'correct' : 'wrong');
+    if (!correct && b.textContent === answer.name) b.classList.add('correct');
+  }
+
+  if (correct) {
+    const gain = Math.round(100 * currentMultiplier());
+    session.score += gain;
+    session.claimed.add(answer.id);
+    updateMadaHud();
+    showResult(`正解! +${gain}`, '#6f6', 900);
+    session.state = MADA_FEEDBACK;
+    setTimeout(() => {
+      hide(els.quiz);
+      session.state = MADA_ZOOM_OUT;
+      startZoomOut(() => {
+        marker.visible = false;
+        session.state = MADA_SPIN;
+        pickNewTargetAxis();
+      });
+    }, 800);
+  } else {
+    showResult(`不正解… 正解は ${answer.name}`, '#f66', 1500);
+    session.state = MADA_DONE;
+    setTimeout(() => {
+      hide(els.quiz);
+      endMada({ reasonText: `「${picked.name}」と答えましたが、正解は「${answer.name}」でした`, missCountry: answer });
+    }, 1300);
+  }
+}
+
+// ===== Zoom animation =====
+function quaternionFromTo(from, to) {
+  // Robust against parallel/antiparallel vectors.
+  const f = from.clone().normalize();
+  const t = to.clone().normalize();
+  const dot = f.dot(t);
+  const q = new THREE.Quaternion();
+  if (dot > 0.999999) {
+    q.identity();
+  } else if (dot < -0.999999) {
+    // 180° rotation around any axis perpendicular to f
+    const axis = Math.abs(f.x) < 0.9
+      ? new THREE.Vector3(1, 0, 0).cross(f).normalize()
+      : new THREE.Vector3(0, 1, 0).cross(f).normalize();
+    q.setFromAxisAngle(axis, Math.PI);
+  } else {
+    q.setFromUnitVectors(f, t);
+  }
+  return q;
+}
+
+function computeOrientQuat(clickLocalUnit) {
+  // Step 1: rotate so the click point ends up at +Z (facing camera)
+  const q1 = quaternionFromTo(clickLocalUnit, new THREE.Vector3(0, 0, 1));
+  // Step 2: roll so that the local north pole projects to world +Y
+  const northLocal = new THREE.Vector3(0, 1, 0);
+  const northAfterQ1 = northLocal.clone().applyQuaternion(q1);
+  // Project onto XY plane
+  const projX = northAfterQ1.x;
+  const projY = northAfterQ1.y;
+  const projLen = Math.hypot(projX, projY);
+  let q2 = new THREE.Quaternion();
+  if (projLen > 1e-4) {
+    const angle = Math.atan2(projX, projY); // angle from +Y axis (positive = toward +X)
+    q2.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -angle);
+  }
+  return q2.multiply(q1);
+}
+
+function startZoomIn(clickLocalPoint, onDone) {
+  const targetGlobeRot = computeOrientQuat(clickLocalPoint.clone().normalize());
+  // Compose with existing globe quaternion: we want final = targetGlobeRot, but
+  // computeOrientQuat assumed globe at identity. Since we treat globe.quaternion as the
+  // FINAL orientation, set toQuat directly (animation interpolates from current).
+  session.zoom = {
+    phase: 'in',
+    t0: performance.now(),
+    dur: ZOOM_IN_MS,
+    fromQuat: globe.quaternion.clone(),
+    toQuat: targetGlobeRot,
+    fromCamZ: camera.position.z,
+    toCamZ: CAM_Z_ZOOM,
+    onDone,
+  };
+}
+
+function startZoomOut(onDone) {
+  session.zoom = {
+    phase: 'out',
+    t0: performance.now(),
+    dur: ZOOM_OUT_MS,
+    fromQuat: globe.quaternion.clone(),
+    toQuat: globe.quaternion.clone(), // no rotation change on zoom out
+    fromCamZ: camera.position.z,
+    toCamZ: CAM_Z_DEFAULT,
+    onDone,
+  };
+}
+
+function tickZoom(now) {
+  const z = session.zoom;
+  if (!z) return;
+  const t = Math.min(1, (now - z.t0) / z.dur);
+  const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; // easeInOutQuad
+  if (!z.fromQuat.equals(z.toQuat)) {
+    const q = z.fromQuat.clone();
+    q.slerp(z.toQuat, eased);
+    globe.quaternion.copy(q);
+  }
+  camera.position.z = z.fromCamZ + (z.toCamZ - z.fromCamZ) * eased;
+  if (t >= 1) {
+    const cb = z.onDone;
+    session.zoom = null;
+    cb && cb();
+  }
+}
+
+// ===== Game-over overlays =====
+function buildCountryMesh(country, color, opacity) {
+  // Build a thin shell of triangle fans for each ring on the globe surface.
+  // Approximation: triangulate around centroid. Fine for visual hint at game-over.
+  const positions = [];
+  for (const ring of country.rings) {
+    if (ring.length < 3) continue;
+    // local centroid of this ring
+    let cx = 0, cy = 0, cz = 0;
+    for (const [lng, lat] of ring) {
+      const v = latLngToVec3(lat, lng, RADIUS * 1.003);
+      cx += v.x; cy += v.y; cz += v.z;
+    }
+    cx /= ring.length; cy /= ring.length; cz /= ring.length;
+    const cN = new THREE.Vector3(cx, cy, cz).normalize().multiplyScalar(RADIUS * 1.003);
+    for (let i = 0; i < ring.length - 1; i++) {
+      const a = latLngToVec3(ring[i][1], ring[i][0], RADIUS * 1.003);
+      const b = latLngToVec3(ring[i + 1][1], ring[i + 1][0], RADIUS * 1.003);
+      positions.push(cN.x, cN.y, cN.z, a.x, a.y, a.z, b.x, b.y, b.z);
+    }
+  }
+  if (positions.length === 0) return null;
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+  return new THREE.Mesh(geom, mat);
+}
+
+function drawClaimedOverlays() {
+  for (const id of session.claimed) {
+    const c = COUNTRIES.get(id);
+    if (!c) continue;
+    const mesh = buildCountryMesh(c, 0x55ff77, 0.55);
+    if (mesh) { globe.add(mesh); session.overlayMeshes.push(mesh); }
+  }
+}
+
+function drawMissOverlay(country) {
+  const mesh = buildCountryMesh(country, 0xff4466, 0.6);
+  if (mesh) { globe.add(mesh); session.overlayMeshes.push(mesh); }
+}
+
+function clearOverlays() {
+  for (const m of session.overlayMeshes) {
+    globe.remove(m);
+    m.geometry.dispose();
+    m.material.dispose();
+  }
+  session.overlayMeshes = [];
+}
+
+// ===== Session lifecycle =====
+function exitGameSession() {
+  session.mode = null;
+  session.state = null;
+  session.zoom = null;
+  session.pendingCountry = null;
+  clearOverlays();
+  marker.visible = false;
+  marker.material.color.setHex(0xffff00);
+  hide(els.quiz);
+  hide(els.gameover);
+  hide(els.hudItten);
+  hide(els.hudMada);
+  els.result.classList.remove('show');
+  globe.quaternion.identity();
+  camera.position.set(0, 0, CAM_Z_DEFAULT);
+  updateLobbyBests();
+}
+
+function returnToLobby() {
+  exitGameSession();
+  show(els.lobby);
+}
+
+// ===== Wire UI =====
+for (const btn of document.querySelectorAll('#lobby .mode-btn[data-mode]')) {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.mode;
+    if (mode === 'ittenshuchu') startIttenshuchu();
+    else if (mode === 'madatasukaru') startMadatasukaru();
+  });
+}
+for (const btn of document.querySelectorAll('[data-back]')) {
+  btn.addEventListener('click', returnToLobby);
+}
+els.goRetry.addEventListener('click', () => {
+  if (session.mode === 'ittenshuchu') startIttenshuchu();
+  else if (session.mode === 'madatasukaru') startMadatasukaru();
+  else returnToLobby();
+});
+els.goLobby.addEventListener('click', returnToLobby);
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -301,6 +1159,7 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// ===== Animation loop =====
 let lastTime = performance.now();
 
 function animate() {
@@ -309,20 +1168,34 @@ function animate() {
   const dt = Math.min((now - lastTime) / 1000, 0.1);
   lastTime = now;
 
-  if (now > game.nextTargetChange) pickNewTargetAxis();
-  const lerpT = 1 - Math.exp(-AXIS_LERP_RATE * dt);
-  game.axis.lerp(game.targetAxis, lerpT).normalize();
+  if (session.mode) {
+    // Drift target axis even during paused phases (so resume isn't stale)
+    if (now > session.nextTargetChange) pickNewTargetAxis();
+    const lerpT = 1 - Math.exp(-AXIS_LERP_RATE * dt);
+    session.axis.lerp(session.targetAxis, lerpT).normalize();
 
-  if (game.state === STATE_SPIN) {
-    globe.rotateOnWorldAxis(game.axis, SPIN_RAD_PER_SEC * dt);
-  } else if (game.state === STATE_PAUSED && now > game.pauseEnd) {
-    game.state = STATE_SPIN;
-    marker.visible = false;
+    const isSpinning =
+      (session.mode === 'ittenshuchu' && session.state === ITTEN_SPIN) ||
+      (session.mode === 'madatasukaru' && session.state === MADA_SPIN);
+
+    if (isSpinning) {
+      globe.rotateOnWorldAxis(session.axis, session.spinSpeed * dt);
+    }
+
+    // Zoom interpolation
+    if (session.zoom) tickZoom(now);
+
+    // ittenshuchu timer
+    if (session.mode === 'ittenshuchu' && session.state === ITTEN_SPIN) {
+      els.ittenTimer.textContent = ((now - session.startTimeMs) / 1000).toFixed(2);
+    }
   }
 
   controls.update();
   renderer.render(scene, camera);
 }
+
+updateLobbyBests();
 animate();
 </script>
 </body>
