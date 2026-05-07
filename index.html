@@ -50,7 +50,7 @@
   <label style="display:block;margin-top:6px;font-size:12px;">
     <input type="checkbox" id="hint"> マダガスカルをハイライト (練習モード)
   </label>
-  <small>ドラッグで視点回転 / ホイールでズーム</small>
+  <small>ホイール / ピンチでズーム</small>
 </div>
 <div id="result"></div>
 <canvas id="canvas"></canvas>
@@ -93,13 +93,10 @@ camera.position.set(0, 0, 3.2);
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
+controls.enableRotate = false;
+controls.enablePan = false;
 controls.minDistance = 1.6;
 controls.maxDistance = 8;
-
-scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-const sun = new THREE.DirectionalLight(0xffffff, 1.0);
-sun.position.set(5, 3, 5);
-scene.add(sun);
 
 const RADIUS = 1;
 const loader = new THREE.TextureLoader();
@@ -108,7 +105,7 @@ earthTex.colorSpace = THREE.SRGBColorSpace;
 
 const globe = new THREE.Mesh(
   new THREE.SphereGeometry(RADIUS, 64, 64),
-  new THREE.MeshPhongMaterial({ map: earthTex, shininess: 8 })
+  new THREE.MeshBasicMaterial({ map: earthTex })
 );
 scene.add(globe);
 
@@ -143,8 +140,37 @@ function vec3ToLatLng(v) {
   const geom = new THREE.BufferGeometry().setFromPoints(pts);
   const line = new THREE.Line(geom, new THREE.LineBasicMaterial({ color: 0xff3355 }));
   line.visible = false;
+  line.userData.isHint = true;
   globe.add(line);
 }
+
+async function loadCountryBorders() {
+  try {
+    const [topojson, topo] = await Promise.all([
+      import('https://esm.sh/topojson-client@3'),
+      fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json').then(r => r.json()),
+    ]);
+    const m = topojson.mesh(topo, topo.objects.countries);
+    const positions = [];
+    for (const line of m.coordinates) {
+      for (let i = 0; i < line.length - 1; i++) {
+        const a = latLngToVec3(line[i][1], line[i][0], RADIUS * 1.002);
+        const b = latLngToVec3(line[i + 1][1], line[i + 1][0], RADIUS * 1.002);
+        positions.push(a.x, a.y, a.z, b.x, b.y, b.z);
+      }
+    }
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    const lines = new THREE.LineSegments(
+      geom,
+      new THREE.LineBasicMaterial({ color: 0x000000 })
+    );
+    globe.add(lines);
+  } catch (err) {
+    console.warn('Country borders failed to load:', err);
+  }
+}
+loadCountryBorders();
 
 const marker = new THREE.Mesh(
   new THREE.SphereGeometry(0.02, 16, 16),
@@ -156,28 +182,30 @@ globe.add(marker);
 const STATE_SPIN = 'spin';
 const STATE_PAUSED = 'paused';
 const PAUSE_MS = 1200;
-const SPIN_CHANGE_MIN_MS = 1200;
-const SPIN_CHANGE_MAX_MS = 2700;
+const SPIN_RAD_PER_SEC = 3.5;
+const AXIS_LERP_RATE = 0.4;
+const TARGET_CHANGE_MIN_MS = 3000;
+const TARGET_CHANGE_MAX_MS = 6000;
 
 const game = {
   state: STATE_SPIN,
   pauseEnd: 0,
-  spinAxis: new THREE.Vector3(0, 1, 0),
-  spinSpeed: 0.06,
-  nextSpinChange: 0,
+  axis: new THREE.Vector3(0, 1, 0),
+  targetAxis: new THREE.Vector3(0, 1, 0),
+  nextTargetChange: 0,
   score: 0,
   attempts: 0,
 };
 
-function randomizeSpin() {
-  game.spinAxis.set(
+function pickNewTargetAxis() {
+  game.targetAxis.set(
     (Math.random() - 0.5) * 2,
     (Math.random() - 0.5) * 2 + 0.4,
     (Math.random() - 0.5) * 2
   ).normalize();
-  game.spinSpeed = 0.05 + Math.random() * 0.05;
+  game.nextTargetChange = performance.now() + TARGET_CHANGE_MIN_MS + Math.random() * (TARGET_CHANGE_MAX_MS - TARGET_CHANGE_MIN_MS);
 }
-randomizeSpin();
+pickNewTargetAxis();
 
 const scoreEl = document.getElementById('score');
 const attemptsEl = document.getElementById('attempts');
@@ -193,12 +221,10 @@ document.getElementById('reset').onclick = () => {
   marker.visible = false;
   resultEl.classList.remove('show');
   game.state = STATE_SPIN;
-  randomizeSpin();
-  game.nextSpinChange = performance.now() + SPIN_CHANGE_MIN_MS;
 };
 
 document.getElementById('hint').onchange = (e) => {
-  globe.children.forEach(c => { if (c.type === 'Line') c.visible = e.target.checked; });
+  globe.children.forEach(c => { if (c.userData.isHint) c.visible = e.target.checked; });
 };
 
 const raycaster = new THREE.Raycaster();
@@ -275,23 +301,23 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+let lastTime = performance.now();
+
 function animate() {
   requestAnimationFrame(animate);
   const now = performance.now();
+  const dt = Math.min((now - lastTime) / 1000, 0.1);
+  lastTime = now;
+
+  if (now > game.nextTargetChange) pickNewTargetAxis();
+  const lerpT = 1 - Math.exp(-AXIS_LERP_RATE * dt);
+  game.axis.lerp(game.targetAxis, lerpT).normalize();
 
   if (game.state === STATE_SPIN) {
-    if (now > game.nextSpinChange) {
-      randomizeSpin();
-      game.nextSpinChange = now + SPIN_CHANGE_MIN_MS + Math.random() * (SPIN_CHANGE_MAX_MS - SPIN_CHANGE_MIN_MS);
-    }
-    globe.rotateOnWorldAxis(game.spinAxis, game.spinSpeed);
-  } else if (game.state === STATE_PAUSED) {
-    if (now > game.pauseEnd) {
-      game.state = STATE_SPIN;
-      marker.visible = false;
-      randomizeSpin();
-      game.nextSpinChange = now + SPIN_CHANGE_MIN_MS + Math.random() * (SPIN_CHANGE_MAX_MS - SPIN_CHANGE_MIN_MS);
-    }
+    globe.rotateOnWorldAxis(game.axis, SPIN_RAD_PER_SEC * dt);
+  } else if (game.state === STATE_PAUSED && now > game.pauseEnd) {
+    game.state = STATE_SPIN;
+    marker.visible = false;
   }
 
   controls.update();
